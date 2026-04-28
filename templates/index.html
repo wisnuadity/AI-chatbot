@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI ChatBot</title>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.2.1/jquery.min.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #212121;
+            color: #ececec;
+        }
+
+        .chat-container {
+            max-width: 900px;
+            margin: 0 auto;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid #333;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        #chatbox {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        .message {
+            display: flex;
+            margin-bottom: 20px;
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        .bubble {
+	    max-width: 75%;
+	    padding: 14px 18px;
+	    border-radius: 18px;
+	    line-height: 1.6;
+	    white-space: pre-wrap;
+	    word-break: break-word;
+	    overflow-wrap: anywhere;
+	}
+
+	pre {
+	    position: relative;
+	    background: #0d0d0d;
+	    padding: 40px 16px 16px 16px;
+	    border-radius: 10px;
+	    overflow-x: auto;
+	    white-space: pre-wrap;
+	    word-break: break-word;
+	}
+
+	code {
+	    font-family: Consolas, monospace;
+	    font-size: 14px;
+	    white-space: pre-wrap;
+	    word-break: break-word;
+	}
+
+        .user .bubble {
+            background: #2f2f2f;
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .bot .bubble {
+            background: #303030;
+            color: #ececec;
+            border-bottom-left-radius: 4px;
+        }
+
+        .input-area {
+            padding: 16px;
+            border-top: 1px solid #333;
+            background: #212121;
+        }
+
+        form {
+            display: flex;
+            gap: 10px;
+            max-width: 900px;
+            margin: auto;
+        }
+
+        #text {
+            flex: 1;
+            padding: 14px 18px;
+            border-radius: 24px;
+            border: 1px solid #444;
+            background: #2f2f2f;
+            color: #fff;
+            font-size: 16px;
+            outline: none;
+        }
+
+        #text:focus {
+            border-color: #777;
+        }
+
+        #send {
+            padding: 0 22px;
+            border-radius: 24px;
+            border: none;
+            background: #10a37f;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        #send:hover {
+            background: #0e8f70;
+        }
+
+        pre {
+            position: relative;
+            background: #0d0d0d;
+            padding: 16px;
+            border-radius: 10px;
+            overflow-x: auto;
+            margin-top: 12px;
+            margin-bottom: 12px;
+        }
+
+        code {
+            font-family: Consolas, monospace;
+            font-size: 14px;
+            color: #f8f8f2;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: #444;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 5px 10px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .copy-btn:hover {
+            background: #666;
+        }
+
+        .typing {
+            opacity: 0.7;
+            font-style: italic;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="chat-container">
+        <div class="header">
+            AI ChatBot
+        </div>
+
+        <div id="chatbox">
+            <div class="message bot">
+                <div class="bubble">Hi! I'm your AI assistant.</div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <form>
+                
+                <textarea id="text" name="msg" placeholder="Message..." autocomplete="off"></textarea>
+                <button type="submit" id="send">Send</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+        }
+
+        function formatMessage(text) {
+            text = escapeHtml(text);
+
+            return text.replace(/```([\s\S]*?)```/g, function(match, code) {
+                return `
+                    <pre>
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                        <code>${code.trim()}</code>
+                    </pre>
+                `;
+            });
+        }
+
+        function copyCode(button) {
+            const code = button.nextElementSibling.innerText;
+            navigator.clipboard.writeText(code);
+            button.innerText = "Copied!";
+            setTimeout(() => {
+                button.innerText = "Copy";
+            }, 1500);
+        }
+
+        function scrollToBottom() {
+            const chatbox = document.getElementById("chatbox");
+            chatbox.scrollTop = chatbox.scrollHeight;
+        }
+
+        $(document).ready(function() {
+            $("form").on("submit", function(event) {
+                event.preventDefault();
+
+                var rawText = $("#text").val().trim();
+                if (rawText === "") return;
+
+                var userHtml = `
+                    <div class="message user">
+                        <div class="bubble">${escapeHtml(rawText)}</div>
+                    </div>
+                `;
+
+                $("#chatbox").append(userHtml);
+                $("#text").val("");
+                scrollToBottom();
+
+                var typingHtml = `
+                    <div class="message bot" id="typing">
+                        <div class="bubble typing">Thinking...</div>
+                    </div>
+                `;
+
+                $("#chatbox").append(typingHtml);
+                scrollToBottom();
+
+                $.ajax({
+                    data: {
+                        msg: rawText,
+                    },
+                    type: "POST",
+                    url: "/get",
+                }).done(function(data) {
+                    $("#typing").remove();
+
+                    var botHtml = `
+                        <div class="message bot">
+                            <div class="bubble">${formatMessage(data)}</div>
+                        </div>
+                    `;
+
+                    $("#chatbox").append(botHtml);
+                    scrollToBottom();
+                }).fail(function() {
+                    $("#typing").remove();
+
+                    var errorHtml = `
+                        <div class="message bot">
+                            <div class="bubble">Error: failed to get response.</div>
+                        </div>
+                    `;
+
+                    $("#chatbox").append(errorHtml);
+                    scrollToBottom();
+                });
+            });
+        });
+    </script>
+</body>
+</html>
